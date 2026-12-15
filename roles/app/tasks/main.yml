@@ -1,0 +1,81 @@
+#SPDX-License-Identifier: MIT-0
+- name: Update apt packages
+  apt:
+    update_cache: yes
+  become: yes
+
+- name: Install Python and required packages
+  apt:
+    name:
+      - python3
+      - python3-pip
+      - python3-venv
+    state: present
+  become: yes
+
+- name: Create Python virtual environment
+  command: python3 -m venv {{ app_directory }}/venv
+  args:
+    creates: "{{ app_directory }}/venv/bin/python3"
+  become: yes
+
+- name: Install Flask and PostgreSQL driver
+  ansible.builtin.pip:
+    name:
+      - flask
+      - psycopg2-binary
+    virtualenv: "{{ app_directory }}/venv"
+    virtualenv_command: python3 -m venv
+  become: yes
+
+- name: Deploy Python application
+  template:
+    src: app.py.j2
+    dest: "{{ app_directory }}/app.py"
+    mode: '0644'
+  notify: Restart Python Application
+  become: yes
+
+- name: Create Flask templates directory
+  ansible.builtin.file:
+    path: "{{ app_directory }}/templates"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: yes
+
+- name: Deploy HTML template
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ app_directory }}/templates/index.html"
+    owner: root
+    group: root
+    mode: '0644'
+  become: yes
+
+- name: Deploy database environment file
+  ansible.builtin.template:
+    src: db.env.j2
+    dest: /etc/three-tier-app.env
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  become: yes
+  notify: Restart Python Application
+
+- name: Deploy Flask systemd service
+  template:
+    src: flask.service.j2
+    dest: /etc/systemd/system/flask-app.service
+  notify: Restart Python Application
+  become: yes
+
+- name: Enable and start Flask application
+  systemd:
+    name: flask-app
+    state: started
+    enabled: yes
+    daemon_reload: yes
+  become: yes

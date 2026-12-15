@@ -1,0 +1,6 @@
+app_port: 5000
+app_directory: /opt/three-tier-app
+db_host: 10.0.0.99
+db_port: 5432
+db_name: appdb
+db_user: appuser

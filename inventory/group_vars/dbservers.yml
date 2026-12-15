@@ -1,0 +1,4 @@
+
+db_name: appdb
+db_user: appuser
+app_server_cidr: 10.0.0.236/32

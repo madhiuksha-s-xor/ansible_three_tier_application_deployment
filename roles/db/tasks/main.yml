@@ -1,0 +1,80 @@
+---
+# Tasks for PostgreSQL Database Server
+
+- name: Update apt package cache
+  ansible.builtin.apt:
+    update_cache: yes
+
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+
+- name: Start and enable PostgreSQL
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: yes
+
+- name: Create application database
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    state: present
+
+- name: Create application database user
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ vault_db_password }}"
+    state: present
+  no_log: true
+
+- name: Grant database privileges
+  become_user: postgres
+  community.postgresql.postgresql_privs:
+    database: "{{ db_name }}"
+    roles: "{{ db_user }}"
+    type: database
+    privs: CONNECT,CREATE,TEMPORARY
+    state: present
+
+- name: Configure PostgreSQL to listen on network
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql/18/main/postgresql.conf
+    regexp: '^\s*#?\s*listen_addresses\s*='
+    line: "listen_addresses = '*'"
+  notify: Restart PostgreSQL
+
+- name: Allow application server to connect to PostgreSQL
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql/18/main/pg_hba.conf
+    line: "host {{ db_name }} {{ db_user }} {{ app_server_cidr }} scram-sha-256"
+    state: present
+  notify: Restart PostgreSQL
+
+- name: Create tasks table
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    db: "{{ db_name }}"
+    query: |
+      CREATE TABLE IF NOT EXISTS tasks (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        completed BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+
+- name: Grant permissions on tasks table
+  become_user: postgres
+  community.postgresql.postgresql_query:
+    db: "{{ db_name }}"
+    query: |
+      GRANT SELECT, INSERT, UPDATE, DELETE
+      ON TABLE tasks TO {{ db_user }};
+      GRANT USAGE, SELECT
+      ON SEQUENCE tasks_id_seq TO {{ db_user }};
+

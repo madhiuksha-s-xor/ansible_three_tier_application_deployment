@@ -1,0 +1,4 @@
+web_package: nginx
+web_port: 80
+app_name: Three Tier Application
+deployment_environment: Production

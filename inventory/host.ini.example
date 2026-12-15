@@ -1,0 +1,11 @@
+[webservers]
+web-server ansible_host=YOUR_WEB_SERVER_PUBLIC_IP
+ 
+[appservers]
+app-server ansible_hosT=YOUR_APP_SERVER_PUBLIC_IP
+ 
+[dbservers]
+db-server ansible_host=YOUR_DB_SERVER_PUBLIC_IP
+ 
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3

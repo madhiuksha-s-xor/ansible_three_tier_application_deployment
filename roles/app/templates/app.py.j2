@@ -1,0 +1,165 @@
+import os
+import psycopg2
+from flask import Flask, request, jsonify, render_template
+ 
+app = Flask(__name__)
+ 
+ 
+def get_db_connection():
+    return psycopg2.connect(
+        host=os.environ['DB_HOST'],
+        port=os.environ['DB_PORT'],
+        dbname=os.environ['DB_NAME'],
+        user=os.environ['DB_USER'],
+        password=os.environ['DB_PASSWORD']
+    )
+ 
+ 
+@app.route('/')
+def home():
+    return render_template('index.html')
+ 
+ 
+@app.route('/health')
+def health():
+    return "Application is healthy"
+ 
+ 
+@app.route('/db-test')
+def db_test():
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+ 
+        cursor.execute("SELECT 1;")
+        result = cursor.fetchone()
+ 
+        cursor.close()
+        connection.close()
+ 
+        return f"Database connection successful! Result: {result[0]}"
+ 
+    except Exception as error:
+        return f"Database connection failed: {error}", 500
+ 
+ 
+# Add a new task
+@app.route('/tasks', methods=['POST'])
+def add_task():
+    data = request.get_json(silent=True) or {}
+    title = data.get('title', '').strip()
+ 
+    if not title:
+        return jsonify({"error": "Task title is required"}), 400
+ 
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+ 
+        cursor.execute(
+            "INSERT INTO tasks (title) VALUES (%s) RETURNING id, title, completed;",
+            (title,)
+        )
+ 
+        task = cursor.fetchone()
+        connection.commit()
+ 
+        cursor.close()
+        connection.close()
+ 
+        return jsonify({
+            "id": task[0],
+            "title": task[1],
+            "completed": task[2]
+        }), 201
+ 
+    except Exception as error:
+        return jsonify({"error": str(error)}), 500
+ 
+ 
+# View all tasks
+@app.route('/tasks', methods=['GET'])
+def get_tasks():
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+ 
+        cursor.execute(
+            "SELECT id, title, completed, created_at::text FROM tasks ORDER BY id;"
+        )
+ 
+        rows = cursor.fetchall()
+ 
+        tasks = []
+        for row in rows:
+            tasks.append({
+                "id": row[0],
+                "title": row[1],
+                "completed": row[2],
+                "created_at": row[3]
+            })
+ 
+        cursor.close()
+        connection.close()
+ 
+        return jsonify(tasks)
+ 
+    except Exception as error:
+        return jsonify({"error": str(error)}), 500
+ 
+@app.route('/tasks/<int:task_id>/complete', methods=['PUT'])
+def complete_task(task_id):
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+ 
+        cursor.execute(
+            "UPDATE tasks SET completed = TRUE WHERE id = %s RETURNING id, title, completed;",
+            (task_id,)
+        )
+ 
+        task = cursor.fetchone()
+        connection.commit()
+ 
+        cursor.close()
+        connection.close()
+ 
+        if task is None:
+            return jsonify({"error": "Task not found"}), 404
+ 
+        return jsonify({
+            "id": task[0],
+            "title": task[1],
+            "completed": task[2]
+        })
+ 
+    except Exception as error:
+        return jsonify({"error": str(error)}), 500
+
+@app.route('/tasks/<int:task_id>', methods=['DELETE'])
+def delete_task(task_id):
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+ 
+        cursor.execute(
+            "DELETE FROM tasks WHERE id = %s RETURNING id;",
+            (task_id,)
+        )
+ 
+        deleted = cursor.fetchone()
+        connection.commit()
+ 
+        cursor.close()
+        connection.close()
+ 
+        if deleted is None:
+            return jsonify({"error": "Task not found"}), 404
+ 
+        return jsonify({"message": "Task deleted successfully"})
+ 
+    except Exception as error:
+        return jsonify({"error": str(error)}), 500
+ 
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port={{ app_port }})

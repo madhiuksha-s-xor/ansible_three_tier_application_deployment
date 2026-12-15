@@ -1,0 +1,13 @@
+[Unit]
+Description=Three Tier Python Application
+After=network.target
+ 
+[Service]
+User=root
+WorkingDirectory={{ app_directory }}
+EnvironmentFile=/etc/three-tier-app.env
+ExecStart={{ app_directory }}/venv/bin/python {{ app_directory }}/app.py
+Restart=always 
+
+[Install]
+WantedBy=multi-user.target

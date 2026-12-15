@@ -1,0 +1,28 @@
+# Ansible Vault passwords and encrypted secrets
+.vault_pass
+*.vault_pass
+inventory/group_vars/dbservers_vault.yml
+ 
+# SSH private keys
+*.pem
+*.key
+id_rsa
+id_ed25519
+ 
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+ 
+# Environment files
+.env
+*.env
+ 
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+ 
+# Logs
+*.log

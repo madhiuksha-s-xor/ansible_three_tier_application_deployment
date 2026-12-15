@@ -1,0 +1,5 @@
+server_role: web
+web_package: nginx
+web_port: 80
+app_backend_port: 5000
+app_backend_host: 10.0.0.236
